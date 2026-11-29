@@ -29,6 +29,7 @@ import hljsBase from '../styles/hljs/base.css?raw';
 import hljsDark from '../styles/hljs/dark.css?raw';
 
 import codeCopyBase from '../styles/code-copy/base.css?raw';
+import mixedColors from '../styles/mixed-colors.css?raw';
 
 export type PreviewTheme = typeof previewThemeNames[number];
 
@@ -82,7 +83,7 @@ export function coreCss(colorScheme: ColorScheme = 'auto') {
 export function editorThemeCss(name: string, isDark: boolean) {
   const variants = previewThemes[name.replace(/-(light|dark|dawn)$/, '')] ?? previewThemes['github'];
   const colors = isDark ? variants.dark ?? variants.light : variants.light ?? variants.dark;
-  return `${githubBase}\n${colors}`;
+  return `${githubBase}\n${colors}\n${mixedColors}`;
 }
 
 export function previewThemeCss(colorScheme: ColorScheme = 'auto') {
