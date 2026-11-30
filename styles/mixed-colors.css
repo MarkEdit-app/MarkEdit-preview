@@ -1,0 +1,22 @@
+/* Variables inherit through the widget host; absent overrides keep the preset palette. */
+@container style(--markedit-editor-color) {
+  .markdown-body {
+    --fgColor-default: var(--markedit-editor-color);
+  }
+}
+
+@container style(--markedit-editor-background-color) {
+  .markdown-body {
+    --bgColor-default: var(--markedit-editor-background-color);
+  }
+}
+
+@container style(--markedit-editor-color) or style(--markedit-editor-background-color) {
+  .markdown-body {
+    --fgColor-muted: color-mix(in srgb, var(--fgColor-default) 65%, var(--bgColor-default));
+    --bgColor-muted: color-mix(in srgb, var(--fgColor-default) 4%, var(--bgColor-default));
+    --bgColor-neutral-muted: color-mix(in srgb, var(--fgColor-default) 12.5%, transparent);
+    --borderColor-default: color-mix(in srgb, var(--fgColor-default) 20%, transparent);
+    --borderColor-muted: var(--borderColor-default);
+  }
+}
