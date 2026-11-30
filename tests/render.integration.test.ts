@@ -194,6 +194,41 @@ describe.each([false, true])('bundled renderer integration (lite: %s)', lite => 
     expect(root.querySelector('script') !== null).toBe(allowUnsafeHtml);
   });
 
+  test.each([false, true])('opens outgoing HTML links externally (allowUnsafeHtml: %s)', async allowUnsafeHtml => {
+    const renderer = createRenderer(true, { allowUnsafeHtml });
+    const root = parseHTML(await renderer.renderMarkdown([
+      'Inline <a href="https://example.com/inline" target="_self" rel="nofollow">External</a>.',
+      '',
+      '<div>',
+      '<a href="../other.md" target="_top">Relative</a>',
+      '<a href="obsidian://open?vault=Notes" target="notes">App</a>',
+      '<a href="https://example.org">Default target</a>',
+      '<a href="#heading">Heading</a>',
+      '<a href=" #heading " target="_self">Spaced fragment</a>',
+      '<a class="named">No destination</a>',
+      '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="https://example.net" target="_parent"><text>SVG</text></a></svg>',
+      '</div>',
+      '',
+      '# Heading',
+      '',
+      '`<a href="https://example.com/code" target="_self">Code</a>`',
+    ].join('\n')));
+
+    for (const href of ['https://example.com/inline', '../other.md', 'obsidian://open?vault=Notes', 'https://example.org']) {
+      const link = root.querySelector(`a[href="${href}"]`);
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')?.split(' ')).toContain('noopener');
+    }
+
+    expect(root.querySelector('a[rel~="nofollow"]')?.getAttribute('rel')).toBe('nofollow noopener');
+    expect(root.querySelector('svg a')?.getAttribute('xlink:href')).toBe('https://example.net');
+    expect(root.querySelector('svg a')?.getAttribute('target')).toBe('_blank');
+    expect(root.querySelector('a[href="#heading"]')?.hasAttribute('target')).toBe(false);
+    expect(root.querySelector('a[target="_self"]')?.getAttribute('href')?.trim()).toBe('#heading');
+    expect(root.querySelector('a.named')?.hasAttribute('target')).toBe(false);
+    expect(root.querySelector('code')?.textContent).toBe('<a href="https://example.com/code" target="_self">Code</a>');
+  });
+
   test('keeps the bundled copy initializer self-contained and preserves diagram source', async () => {
     const renderer = createRenderer(true);
     const source = 'graph TD\nA --> B\n';
