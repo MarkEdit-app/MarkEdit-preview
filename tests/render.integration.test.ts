@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
+import { execFileSync } from 'node:child_process';
 import { Script } from 'node:vm';
-import { build, loadConfigFromFile } from 'vite';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import type * as rendererModule from '../src/render';
 
 type Renderer = typeof rendererModule;
@@ -57,49 +57,38 @@ function parseHTML(html: string) {
 
 describe.each([false, true])('bundled renderer integration (lite: %s)', lite => {
   let script: Script;
-
-  beforeAll(async () => {
-    vi.stubEnv('LITE_BUILD', String(lite));
-    try {
+  beforeAll(() => {
+    // Keep Vite/esbuild in Node's realm; sanitize and render in jsdom's browser realm
+    const code = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { build, loadConfigFromFile } from 'vite';
       const loaded = await loadConfigFromFile({ command: 'build', mode: 'production' });
-      if (loaded === null) {
-        throw new Error('Vite configuration was not found');
-      }
-
+      if (loaded === null) throw new Error('Vite configuration was not found');
       const result = await build({
         ...loaded.config,
         configFile: false,
-        logLevel: 'warn',
+        logLevel: 'silent',
         plugins: loaded.config.plugins?.filter(plugin =>
-          !plugin || !('name' in plugin) || plugin.name !== 'markedit-copy-dist-file',
-        ),
+          !plugin || !('name' in plugin) || plugin.name !== 'markedit-copy-dist-file'),
         build: {
           ...loaded.config.build,
           write: false,
-          lib: {
-            entry: 'src/render.ts',
-            formats: ['cjs'],
-          },
+          lib: { entry: 'src/render.ts', formats: ['cjs'] },
         },
       });
-
-      if ('on' in result) {
-        throw new Error('Expected a non-watching build');
-      }
-
+      if ('on' in result) throw new Error('Expected a non-watching build');
       const outputs = Array.isArray(result) ? result : [result];
       const files = outputs.flatMap(output => output.output);
-      expect(files).toHaveLength(1);
-
-      const chunk = files[0];
-      if (chunk.type !== 'chunk') {
-        throw new Error('Expected a JavaScript bundle');
+      if (files.length !== 1 || files[0].type !== 'chunk') {
+        throw new Error('Expected one JavaScript bundle');
       }
+      process.stdout.write(files[0].code);
+    `], {
+      encoding: 'utf8',
+      env: { ...process.env, LITE_BUILD: String(lite) },
+      maxBuffer: 20 * 1024 * 1024,
+    });
 
-      script = new Script(chunk.code);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    script = new Script(code);
   }, 120_000);
 
   function createRenderer(fullHost: boolean, settings: Record<string, unknown> = {}): Renderer {
@@ -108,6 +97,9 @@ describe.each([false, true])('bundled renderer integration (lite: %s)', lite => 
       module,
       exports: module.exports,
       navigator: { language: 'en' },
+      window,
+      document,
+      Element: window.Element,
       console,
       require: (id: string) => {
         if (id !== 'markedit-api') {
@@ -190,6 +182,36 @@ describe.each([false, true])('bundled renderer integration (lite: %s)', lite => 
     const table = parseHTML(tables[0].html);
     expect(table.querySelector('a')?.getAttribute('href')).toBe('https://example.net');
     expect(table.querySelector('.katex') !== null).toBe(!lite);
+  });
+
+  test.each([false, true])('preserves CSS/images and honors allowUnsafeHtml: %s', async allowUnsafeHtml => {
+    const renderer = createRenderer(true, { allowUnsafeHtml });
+    const root = parseHTML(await renderer.renderMarkdown('<style>.card { color: red; }</style>\n<div class="card"><img src="https://example.com/photo.png" onerror="window.executed=true"></div><script>window.executed=true</script>'));
+
+    expect(root.querySelector('style')?.textContent).toBe('.card { color: red; }');
+    expect(root.querySelector('img')?.getAttribute('src')).toBe('https://example.com/photo.png');
+    expect(root.querySelector('img')?.hasAttribute('onerror')).toBe(allowUnsafeHtml);
+    expect(root.querySelector('script') !== null).toBe(allowUnsafeHtml);
+  });
+
+  test('keeps the bundled copy initializer self-contained and preserves diagram source', async () => {
+    const renderer = createRenderer(true);
+    const source = 'graph TD\nA --> B\n';
+    const root = parseHTML(renderer.applyCodeCopy(await renderer.renderMarkdown(`\`\`\`mermaid\n${source}\`\`\``)));
+    const initializer = root.querySelector('script')!;
+    const copied: string[] = [];
+    const navigator = { clipboard: { writeText: async (text: string) => { copied.push(text); } } };
+    const bind = new Function('document', 'navigator', initializer.textContent ?? '');
+    bind(root, navigator);
+
+    const diagram = root.querySelector('.mermaid');
+    if (diagram !== null) {
+      diagram.innerHTML = '<svg><text>Rendered labels</text></svg>';
+    }
+
+    bind(root, navigator);
+    root.querySelector<HTMLButtonElement>('.code-copy-button')!.click();
+    expect(copied).toEqual([source]);
   });
 
   test('does not leak front matter, heading IDs, footnotes, or references between documents', async () => {

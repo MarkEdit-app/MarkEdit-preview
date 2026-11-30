@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const settings = vi.hoisted<{ inlineRendering: unknown; inlineImages?: boolean; mathDelimiters?: unknown; markdownIt?: unknown; mermaid?: unknown }>(() => ({ inlineRendering: undefined }));
+const settings = vi.hoisted<{ inlineRendering: unknown; inlineImages?: boolean; mathDelimiters?: unknown; markdownIt?: unknown; mermaid?: unknown; allowUnsafeHtml?: unknown }>(() => ({ inlineRendering: undefined }));
 vi.mock('markedit-api', () => ({ MarkEdit: { userSettings: { 'extension.markeditPreview': settings } } }));
 beforeEach(() => {
   vi.resetModules();
@@ -9,6 +10,19 @@ beforeEach(() => {
   settings.mathDelimiters = undefined;
   settings.markdownIt = undefined;
   settings.mermaid = undefined;
+  settings.allowUnsafeHtml = undefined;
+});
+
+describe('Document script settings', () => {
+  test.each([undefined, false, true])('retains executable HTML only when enabled: %j', async value => {
+    settings.allowUnsafeHtml = value;
+    const { renderMarkdown } = await import('../src/render');
+    const html = await renderMarkdown('<img src="photo.png" onerror="window.executed=true">\n<script>window.executed=true</script>\n<form action="https://example.com/"><button>Submit</button></form>');
+    expect(html.includes('onerror=')).toBe(value === true);
+    expect(html.includes('<script>')).toBe(value === true);
+    expect(html.includes('<form')).toBe(value === true);
+  });
+
 });
 
 describe('Mermaid theme settings', () => {

@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { renderMarkdown, renderMermaid, renderKatex, renderKatexHTML, renderTableBlocks, headingLineForAnchor } from '../src/render';
+import { replaceImageURLs } from '../src/features/image';
 
 vi.mock('markedit-api', () => {
   const markEdit: Record<string, unknown> = {};
@@ -13,6 +15,102 @@ async function mockDocLines(lines: number) {
 }
 
 describe('renderMarkdown', () => {
+  it('removes executable document HTML while retaining styling, images, and anchors', async () => {
+    const markdown = [
+      '<style>.card { --accent: red; color: var(--accent); }</style>',
+      '<link rel="stylesheet" href="https://example.com/theme.css" media="screen">',
+      '<link rel="import" href="https://example.com/document.html">',
+      '<div id="card" class="card" style="position: relative; background: url(https://example.com/bg.png)">',
+      '<a href="#card" target="_blank">Card</a>',
+      '<img src="../local.png" onerror="window.executed = true">',
+      '<img src="image-loader://existing.png">',
+      '<img src="https://example.com/remote.png">',
+      '<a href="javascript:window.executed=true">Unsafe</a>',
+      '<script>window.executed = true</script>',
+      '<iframe srcdoc="<script>window.executed=true</script>"></iframe>',
+      '<svg onload="window.executed=true"><circle cx="5" cy="5" r="3"></circle></svg>',
+      '</div>',
+    ].join('\n');
+
+    const html = replaceImageURLs(await renderMarkdown(markdown));
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    const root = template.content;
+    expect(root.querySelector('script, iframe, [onerror], [onload]')).toBeNull();
+    expect(root.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(root.querySelector('link[rel="import"]')).toBeNull();
+    expect(root.querySelector('style')?.textContent).toContain('--accent: red');
+    expect(root.querySelector('link')?.getAttribute('href')).toBe('https://example.com/theme.css');
+    expect(root.querySelector('link')?.getAttribute('media')).toBe('screen');
+    expect(root.querySelector('#card')?.getAttribute('style')).toContain('background: url(');
+    expect(root.querySelector('a[href="#card"]')?.getAttribute('target')).toBe('_blank');
+    expect([...root.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([
+      'image-loader://../local.png', 'image-loader://existing.png', 'https://example.com/remote.png',
+    ]);
+
+    expect(root.querySelector('svg circle')?.getAttribute('r')).toBe('3');
+  });
+
+  it('preserves standalone style blocks through sanitization and image rewriting', async () => {
+    const source = '<style>body { color: red; }</style>';
+    expect(replaceImageURLs(await renderMarkdown(source))).toContain(source);
+  });
+
+  it.each([
+    'obsidian://open?vault=Notes',
+    'vscode://file/tmp/example.md',
+    'x-devonthink-item:example',
+  ])('preserves app links without allowing the scheme on other resources: %s', async url => {
+    const html = await renderMarkdown(`[Open](${url})\n\n<a href="${url}">Open</a><img src="${url}"><link rel="stylesheet" href="${url}"><svg><a href="${url}">SVG</a></svg>`);
+    const root = new DOMParser().parseFromString(html, 'text/html');
+    expect([...root.querySelectorAll('a:not(svg a)')].map(link => link.getAttribute('href'))).toEqual([url, url]);
+    expect(root.querySelector('img')?.hasAttribute('src')).toBe(false);
+    expect(root.querySelector('link')?.hasAttribute('href')).toBe(false);
+    expect(root.querySelector('svg a')?.hasAttribute('href')).toBe(false);
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'JaVaScRiPt:alert(1)',
+    'java&#9;script:alert(1)',
+    'data:text/html,example',
+    'blob:https://example.com/id',
+    'file:///tmp/example.html',
+    'about:blank',
+    'image-loader://example.html',
+    'obsidian://open?value=--&gt;',
+  ])('keeps browser URL and attribute-breakout checks on anchors: %s', async href => {
+    const root = new DOMParser().parseFromString(await renderMarkdown(`<a href="${href}">Link</a>`), 'text/html');
+    expect(root.querySelector('a')?.hasAttribute('href')).toBe(false);
+  });
+
+  it('preserves heading IDs and child controls while removing forms', async () => {
+    const html = await renderMarkdown('# Body\n\n<form id="body" action="https://example.com/"><label>Name<input name="action"></label><button>Submit</button></form>');
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    expect(template.content.querySelector('h1')?.id).toBe('body');
+    expect(template.content.querySelector('form')).toBeNull();
+    expect(template.content.querySelector('label')?.textContent).toBe('Name');
+    expect(template.content.querySelector('button')?.textContent).toBe('Submit');
+    expect(template.content.querySelector('input')?.hasAttribute('name')).toBe(false);
+    expect(await renderMarkdown('<h1 id="body">Authored heading</h1>')).not.toContain('id="body"');
+  });
+
+  it('preserves MathML annotations without allowing annotation-xml or executable children', async () => {
+    const html = await renderMarkdown([
+      '<math><semantics><mrow><mi>x</mi></mrow>',
+      '<annotation encoding="application/x-tex">x</annotation>',
+      '<annotation-xml encoding="text/html"><img src="x" onerror="alert(1)"><script>alert(1)</script></annotation-xml>',
+      '</semantics></math>',
+    ].join(''));
+
+    const root = new DOMParser().parseFromString(html, 'text/html');
+    expect(root.querySelector('math > semantics > annotation[encoding="application/x-tex"]')?.textContent).toBe('x');
+    expect(root.querySelector('annotation-xml, img, script, [onerror]')).toBeNull();
+  });
+
   describe('markdown-it plugin compatibility', () => {
     it('keeps duplicate heading anchors unique and navigable', async () => {
       const markdown = '# Hello world\n\n# Hello world';

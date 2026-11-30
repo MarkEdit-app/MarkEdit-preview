@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { followPreviewLinkAnchor, handlePreviewLinkClick } from '../src/features/navigation';
 import { headingLineForAnchor, renderMarkdown } from '../src/render';

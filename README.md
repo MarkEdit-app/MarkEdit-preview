@@ -45,6 +45,7 @@ In [settings.json](https://github.com/MarkEdit-app/MarkEdit/wiki/Customization#a
     "hidePreviewButtons": true,
     "syntaxAutoDetect": false,
     "imageHoverPreview": false,
+    "allowUnsafeHtml": false,
     "inlineRendering": ["math", "mermaid"],
     "themeName": "github",
     "styledHtmlColorScheme": "auto",
@@ -76,6 +77,7 @@ In [settings.json](https://github.com/MarkEdit-app/MarkEdit/wiki/Customization#a
 - `hidePreviewButtons`: Whether to hide the built-in preview buttons in side-by-side mode (not applicable for lite build).
 - `syntaxAutoDetect`: Whether to enable automatic language detection for syntax highlighting in code blocks (not applicable for lite build).
 - `imageHoverPreview`: Whether to enable image preview on hover.
+- `allowUnsafeHtml`: Allow unsanitized HTML. Defaults to `false`; use only with trusted content.
 - `inlineImages` (deprecated): Whether Mixed mode renders images inline, defaults to `false`. Use `inlineRendering` instead; an explicit `inlineRendering` array takes precedence.
 - `inlineRendering`: Types rendered inline in Mixed mode: `"table"`, `"math"`, `"mermaid"`, `"image"`, and `"html"`. Defaults to `["math", "mermaid"]`; use `[]` to disable all rendering. Math and Mermaid rendering require the full build.
 - `themeName`: Set the preview color theme, available themes can be found in the [`styles/themes`](styles/themes) folder. Use `"none"` to disable preview styling and render the raw HTML.
@@ -86,6 +88,8 @@ In [settings.json](https://github.com/MarkEdit-app/MarkEdit/wiki/Customization#a
 - `markdownIt.preset`: Override the default [markdown-it preset](https://markdown-it.github.io/markdown-it/#MarkdownIt.new).
 - `markdownIt.options`: Customize [markdown-it options](https://markdown-it.github.io/markdown-it/interfaces/MarkdownItOptions.html).
 - `mermaid.lightTheme` / `mermaid.darkTheme`: Set Mermaid themes for previews and exports (full build only). Keeps the legacy colors by default: `"default"` in light mode and `"dark"` in dark mode. To opt into Mermaid 12's colorful palettes, use `"redux-color"` and `"redux-dark-color"` respectively.
+
+With raw HTML enabled, `allowUnsafeHtml: false` sanitizes it. In contrast, `markdownIt.options.html: false` shows raw HTML tags as text, regardless of `allowUnsafeHtml`. For Mixed mode, also omit `"html"` from `inlineRendering`.
 
 > [!TIP]
 >
