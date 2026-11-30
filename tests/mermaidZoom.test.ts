@@ -181,6 +181,27 @@ describe('Mermaid preview measurement', () => {
     expect(pane.style.zoom).toBe('0.8');
   });
 
+  test('removes staging immediately when cancelled and never attaches the late result', async () => {
+    const pane = createPreview();
+    const pending = deferred();
+    mocks.run.mockImplementationOnce(async ({ nodes }) => {
+      await pending.promise;
+      nodes[0].innerHTML = '<svg><text>late</text></svg>';
+    });
+
+    const finished = vi.fn();
+    const cancel = handlePostRender(finished, pane);
+    await vi.waitFor(() => expect(mocks.run).toHaveBeenCalledOnce());
+    cancel?.();
+    expect(document.body.children).toHaveLength(1);
+    pending.resolve();
+
+    await pending.promise;
+    await Promise.resolve();
+    expect(pane.querySelector('svg')).toBeNull();
+    expect(finished).not.toHaveBeenCalled();
+  });
+
   test('retains Mermaid error output, reports the failure, and cleans up', async () => {
     const pane = createPreview();
     const error = new Error('Invalid diagram');

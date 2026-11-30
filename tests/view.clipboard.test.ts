@@ -17,6 +17,7 @@ vi.mock('markedit-api', () => ({
 }));
 
 vi.mock('../src/render', () => ({
+  applyCodeCopy: (html: string) => html,
   applyStyles: vi.fn(),
   handlePostRender: vi.fn(),
   renderKatex: vi.fn(),

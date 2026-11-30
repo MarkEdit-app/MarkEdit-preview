@@ -35,13 +35,19 @@ export function renderMermaidDiagrams(container: HTMLElement, process: () => voi
     return diagram;
   });
 
+  let cancelled = false;
   document.body.appendChild(staging);
-  void loadMermaid().then(mermaid => mermaid.run({ nodes: diagrams })).catch(error => {
+
+  void loadMermaid().then(mermaid => {
+    if (!cancelled) {
+      return mermaid.run({ nodes: diagrams });
+    }
+  }).catch(error => {
     console.error(error);
   }).finally(() => {
     let updated = false;
     nodes.forEach((node, index) => {
-      if (container.isConnected && container.contains(node)) {
+      if (!cancelled && container.isConnected && container.contains(node)) {
         // Move the rendered element, including Mermaid's event listeners and
         // any error diagram, rather than serializing it again.
         node.replaceWith(diagrams[index]);
@@ -54,6 +60,11 @@ export function renderMermaidDiagrams(container: HTMLElement, process: () => voi
       process();
     }
   });
+
+  return () => {
+    cancelled = true;
+    staging.remove();
+  };
 }
 
 // MARK: - Internal functions

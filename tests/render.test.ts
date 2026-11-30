@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { renderMarkdown, renderMermaid, renderKatex, renderKatexHTML, renderTableBlocks, headingLineForAnchor } from '../src/render';
+import { replaceImageURLs } from '../src/features/image';
 
 vi.mock('markedit-api', () => {
   const markEdit: Record<string, unknown> = {};
@@ -13,6 +15,59 @@ async function mockDocLines(lines: number) {
 }
 
 describe('renderMarkdown', () => {
+  it('removes executable document HTML while retaining styling, images, and anchors', async () => {
+    const html = replaceImageURLs(await renderMarkdown(`
+<style>.card { --accent: red; color: var(--accent); }</style>
+<link rel="stylesheet" href="https://example.com/theme.css" media="screen">
+<link rel="import" href="https://example.com/document.html">
+<div id="card" class="card" style="position: relative; background: url(https://example.com/bg.png)">
+<a href="#card" target="_blank">Card</a>
+<img src="../local.png" onerror="window.executed = true">
+<img src="image-loader://existing.png">
+<img src="https://example.com/remote.png">
+<a href="javascript:window.executed=true">Unsafe</a>
+<script>window.executed = true</script>
+<iframe srcdoc="<script>window.executed=true</script>"></iframe>
+<svg onload="window.executed=true"><circle cx="5" cy="5" r="3"></circle></svg>
+</div>
+`,
+    ));
+
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    const root = template.content;
+    expect(root.querySelector('script, iframe, [onerror], [onload]')).toBeNull();
+    expect(root.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(root.querySelector('link[rel="import"]')).toBeNull();
+    expect(root.querySelector('style')?.textContent).toContain('--accent: red');
+    expect(root.querySelector('link')?.getAttribute('href')).toBe('https://example.com/theme.css');
+    expect(root.querySelector('link')?.getAttribute('media')).toBe('screen');
+    expect(root.querySelector('#card')?.getAttribute('style')).toContain('background: url(');
+    expect(root.querySelector('a[href="#card"]')?.getAttribute('target')).toBe('_blank');
+    expect([...root.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([
+      'image-loader://../local.png', 'image-loader://existing.png', 'https://example.com/remote.png',
+    ]);
+
+    expect(root.querySelector('svg circle')?.getAttribute('r')).toBe('3');
+  });
+
+  it('preserves standalone style blocks through sanitization and image rewriting', async () => {
+    const source = '<style>body { color: red; }</style>';
+    expect(replaceImageURLs(await renderMarkdown(source))).toContain(source);
+  });
+
+  it('preserves generated heading IDs without allowing clobbering IDs on authored HTML', async () => {
+    const html = await renderMarkdown('# Body\n\n<form id="body"><input name="action"></form>');
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    expect(template.content.querySelector('h1')?.id).toBe('body');
+    expect(template.content.querySelector('form')?.hasAttribute('id')).toBe(false);
+    expect(template.content.querySelector('input')?.hasAttribute('name')).toBe(false);
+    expect(await renderMarkdown('<h1 id="body">Authored heading</h1>')).not.toContain('id="body"');
+  });
+
   describe('markdown-it plugin compatibility', () => {
     it('keeps duplicate heading anchors unique and navigable', async () => {
       const markdown = '# Hello world\n\n# Hello world';

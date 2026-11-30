@@ -1,9 +1,7 @@
 import { MarkEdit } from 'markedit-api';
 import { isLocalImagePath, joinPaths } from '../shared/utils';
 
-const parser = new DOMParser();
 const scheme = 'image-loader';
-
 const previewClass = 'cm-md-image-preview';
 const previewOffset = 5;
 
@@ -13,9 +11,10 @@ const previewOffset = 5;
  * We don't use a markdown-it rule here because it's hard to handle inline html.
  */
 export function replaceImageURLs(html: string) {
-  const doc = parser.parseFromString(html, 'text/html');
-  const images = doc.querySelectorAll<HTMLImageElement>('img');
+  const template = document.createElement('template');
+  template.innerHTML = html;
 
+  const images = template.content.querySelectorAll<HTMLImageElement>('img');
   images.forEach(image => {
     // Don't use image.src, which includes the host
     const url = image.getAttribute('src');
@@ -26,7 +25,7 @@ export function replaceImageURLs(html: string) {
     image.src = resolveImageURL(url);
   });
 
-  return doc.body.innerHTML;
+  return template.innerHTML;
 }
 
 export function resolveImageURL(url: string) {

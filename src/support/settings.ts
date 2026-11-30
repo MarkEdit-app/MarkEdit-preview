@@ -24,6 +24,7 @@ export const syncScroll = toBoolean(rootValue.syncScroll);
 export const hidePreviewButtons = toBoolean(rootValue.hidePreviewButtons);
 export const syntaxAutoDetect = toBoolean(rootValue.syntaxAutoDetect, false);
 export const imageHoverPreview = toBoolean(rootValue.imageHoverPreview, false);
+export const allowUnsafeHtml = toBoolean(rootValue.allowUnsafeHtml, false);
 
 /**
  * @deprecated Use inlineRendering instead.

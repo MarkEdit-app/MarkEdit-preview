@@ -34,6 +34,7 @@ export function setUpQuickLook(previewPane: HTMLElement) {
     previewButton,
     refreshSeparator,
     ensureRendered: renderer.ensureRendered,
+    suspendRendering: renderer.suspend,
   };
 
   sourceButton.addEventListener('click', () => {
@@ -47,7 +48,6 @@ export function setUpQuickLook(previewPane: HTMLElement) {
   });
 
   updateViews(context);
-  setTimeout(renderer.ensureRendered, 0);
 
   // Re-render the preview on color-scheme change so Mermaid picks up the new theme
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -74,6 +74,7 @@ interface ViewContext {
   previewButton: HTMLButtonElement;
   refreshSeparator: () => void;
   ensureRendered: () => Promise<void> | undefined;
+  suspendRendering: () => void;
 }
 
 function updateViews(context: ViewContext) {
@@ -89,29 +90,45 @@ function updateViews(context: ViewContext) {
 
   if (previewSelected) {
     void context.ensureRendered();
+  } else {
+    context.suspendRendering();
   }
 }
 
 /**
- * Render the markdown into `previewPane` once. `invalidate` clears the cache
- * so the next `ensureRendered` call re-runs the render pipeline.
+ * Renders preview content on demand and caches the HTML string.
+ * Source mode clears the preview DOM while preserving scroll position and zoom.
  */
 function createRenderer(previewPane: HTMLElement): {
   ensureRendered: () => Promise<void> | undefined;
   invalidate: () => void;
+  suspend: () => void;
 } {
   let rendered = false;
   let prerender: Promise<void> | undefined;
+  let cachedHTML: string | undefined;
+  let renderVersion = 0;
+  let cancelPostRender: (() => void) | undefined;
+  let offset = { top: 0, left: 0 };
+  let contentStyle = '';
 
   const ensureRendered = () => {
-    if (rendered || prerender) {
+    if (currentMode() !== 'preview' || rendered || prerender) {
       return prerender;
     }
 
+    const version = ++renderVersion;
     prerender = (async () => {
       try {
-        const innerHTML = replaceImageURLs(await renderMarkdown(getEditorText(), false));
+        const html = cachedHTML ?? await renderMarkdown(getEditorText(), false);
+        if (version !== renderVersion || currentMode() !== 'preview') {
+          return;
+        }
+
+        cachedHTML = html;
+        const innerHTML = replaceImageURLs(html);
         previewPane.innerHTML = `<div class="quicklook-content">${innerHTML}</div>`;
+        previewPane.querySelector('.quicklook-content')?.setAttribute('style', contentStyle);
 
         // Links aren't interactive in quicklook; drop href so WebKit treats them
         // as selectable plain text.
@@ -120,21 +137,47 @@ function createRenderer(previewPane: HTMLElement): {
           anchor.removeAttribute('target');
         });
 
-        handlePostRender(() => {}, previewPane);
+        const targetOffset = { ...offset };
+        previewPane.scrollTo(targetOffset);
+
+        const initialOffset = { top: previewPane.scrollTop, left: previewPane.scrollLeft };
+        cancelPostRender = handlePostRender(() => {
+          if (version === renderVersion
+            && previewPane.scrollTop === initialOffset.top
+            && previewPane.scrollLeft === initialOffset.left) {
+            previewPane.scrollTo(targetOffset);
+          }
+        }, previewPane);
         rendered = true;
-      } catch (error) {
-        prerender = undefined;
-        throw error;
+      } finally {
+        if (version === renderVersion) {
+          prerender = undefined;
+        }
       }
     })();
 
     return prerender;
   };
 
-  const invalidate = () => {
+  const suspend = () => {
+    ++renderVersion;
+    if (previewPane.hasChildNodes()) {
+      offset = { top: previewPane.scrollTop, left: previewPane.scrollLeft };
+      contentStyle = previewPane.querySelector('.quicklook-content')?.getAttribute('style') ?? '';
+    }
+
+    cancelPostRender?.();
+    cancelPostRender = undefined;
+    previewPane.replaceChildren();
+
     rendered = false;
     prerender = undefined;
   };
 
-  return { ensureRendered, invalidate };
+  const invalidate = () => {
+    suspend();
+    cachedHTML = undefined;
+  };
+
+  return { ensureRendered, invalidate, suspend };
 }

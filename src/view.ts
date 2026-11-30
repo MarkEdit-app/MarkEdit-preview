@@ -1,7 +1,7 @@
 import { Annotation } from '@codemirror/state';
 import { MarkEdit } from 'markedit-api';
 import { appendStyle, getBlockRange, getFileExtension, getFileName, joinPaths, selectFullRange, writeClipboard, htmlToPlainText } from './shared/utils';
-import { renderMarkdown, renderMermaid, renderKatex, handlePostRender, applyStyles } from './render';
+import { renderMarkdown, renderMermaid, renderKatex, handlePostRender, applyStyles, applyCodeCopy } from './render';
 import { replaceImageURLs } from './features/image';
 import { hidePreviewButtons, viewModes } from './support/settings';
 import { localized } from './shared/strings';
@@ -120,6 +120,10 @@ export function setViewMode(mode: ViewMode, needsDisplay = true) {
   setHiddenSyntaxMode(editorView, mode === ViewMode.syntaxHidden);
 
   if (isEditorOnlyMode()) {
+    states.cancelPostRender?.();
+    states.cancelPostRender = undefined;
+    previewPane.replaceChildren();
+
     // Don't call contentDOM.focus() here, it scrolls to the top
     editorView.focus();
   } else if (mode === ViewMode.preview) {
@@ -219,6 +223,7 @@ export async function renderHtmlPreview(syncScroll = currentViewMode() !== ViewM
   }
 
   const offset = { top: previewPane.scrollTop, left: previewPane.scrollLeft };
+  states.cancelPostRender?.();
   previewPane.innerHTML = html;
 
   const pageZoom = localStorage.getItem(CacheKeys.previewPageZoomKey);
@@ -238,7 +243,7 @@ export async function renderHtmlPreview(syncScroll = currentViewMode() !== ViewM
     previewPane.scrollTo(offset);
   }
 
-  handlePostRender(alignPosition, previewPane);
+  states.cancelPostRender = handlePostRender(alignPosition, previewPane);
 }
 
 export function handlePageZoom(event: KeyboardEvent) {
@@ -284,7 +289,7 @@ export function saveStyledHtml() {
 }
 
 export function copyHtml() {
-  const html = getRenderedHtml(false);
+  const html = getRenderedHtml(false).then(applyCodeCopy);
   const items = new ClipboardItem({
     'text/plain': html.then(value => new Blob([value], { type: 'text/plain' })),
   });
@@ -312,7 +317,7 @@ export function getPreviewPane() {
 
 export async function generateStaticHtml(styled: boolean) {
   const html = await getRenderedHtml(false);
-  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${html}`;
+  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${applyCodeCopy(html)}`;
 }
 
 /**
@@ -321,7 +326,7 @@ export async function generateStaticHtml(styled: boolean) {
  */
 export async function renderStaticHtml(markdown: string, styled: boolean) {
   const html = await renderMarkdown(markdown, false);
-  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${html}`;
+  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${applyCodeCopy(html)}`;
 }
 
 async function getRenderedHtml(lineInfo = true) {
@@ -469,8 +474,10 @@ const states: {
   viewMode: ViewMode;
   splitter: Splitter | undefined;
   renderVersion: number;
+  cancelPostRender: (() => void) | undefined;
 } = {
   viewMode: ViewMode.edit,
   splitter: undefined,
   renderVersion: 0,
+  cancelPostRender: undefined,
 };

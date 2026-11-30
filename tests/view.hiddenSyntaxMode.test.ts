@@ -182,9 +182,25 @@ describe('Preview refresh positioning', () => {
     finish('<p>Stale content</p>');
     await rendering;
 
-    expect(pane.innerHTML).toBe('<p>Updated content</p>');
+    expect(pane.innerHTML).toBe(mode === 'sideBySide' ? '<p>Updated content</p>' : '');
     expect(mocks.syncScrollProgress).not.toHaveBeenCalled();
     expect(mocks.handlePostRender).not.toHaveBeenCalled();
+  });
+
+  test.each(['edit', 'syntaxHidden'] as const)('removes document content and cancels post-render work in %s mode', async mode => {
+    const { view, pane } = await setUpPreview();
+    const cancel = vi.fn();
+    mocks.handlePostRender.mockReturnValueOnce(cancel);
+    mocks.renderMarkdown.mockResolvedValueOnce('<style>body { color: red; }</style><img src="https://example.com/photo.png">');
+
+    await view.renderHtmlPreview();
+    view.setViewMode(view.ViewMode[mode]);
+    expect(pane.hasChildNodes()).toBe(false);
+    expect(cancel).toHaveBeenCalledOnce();
+
+    mocks.renderMarkdown.mockClear();
+    await view.renderHtmlPreview();
+    expect(mocks.renderMarkdown).not.toHaveBeenCalled();
   });
 
   test('does not undo user scrolling when a diagram finishes', async () => {
