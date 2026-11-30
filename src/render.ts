@@ -22,7 +22,23 @@ export async function renderMarkdown(markdown: string, lineInfo = true) {
   await pluginsReady;
   const headingIDs = new Map<string, string>();
   const html = mdit.render(markdown, { lineInfo, headingIDs });
-  return sanitizeHTML(html, headingIDs);
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeHTML(html, headingIDs);
+
+  // Always open raw HTML links outside the editor
+  for (const link of template.content.querySelectorAll('a, area')) {
+    const href = link.getAttribute('href') ?? link.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+    if (href === null || href.trim().startsWith('#')) {
+      continue;
+    }
+
+    const rel = new Set(link.getAttribute('rel')?.split(/\s+/).filter(Boolean));
+    rel.add('noopener');
+    link.setAttribute('rel', [...rel].join(' '));
+    link.setAttribute('target', '_blank');
+  }
+
+  return template.innerHTML;
 }
 
 export async function renderTableBlocks(markdown: string) {
