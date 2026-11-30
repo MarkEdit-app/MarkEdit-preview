@@ -1,7 +1,7 @@
 import { Annotation } from '@codemirror/state';
 import { MarkEdit } from 'markedit-api';
 import { appendStyle, getBlockRange, getFileExtension, getFileName, joinPaths, selectFullRange, writeClipboard, htmlToPlainText } from './shared/utils';
-import { renderMarkdown, renderMermaid, renderKatex, handlePostRender, applyStyles } from './render';
+import { renderMarkdown, renderMermaid, renderKatex, handlePostRender, applyStyles, applyCodeCopy } from './render';
 import { replaceImageURLs } from './features/image';
 import { hidePreviewButtons, viewModes } from './support/settings';
 import { localized } from './shared/strings';
@@ -284,7 +284,7 @@ export function saveStyledHtml() {
 }
 
 export function copyHtml() {
-  const html = getRenderedHtml(false);
+  const html = getRenderedHtml(false).then(applyCodeCopy);
   const items = new ClipboardItem({
     'text/plain': html.then(value => new Blob([value], { type: 'text/plain' })),
   });
@@ -312,7 +312,7 @@ export function getPreviewPane() {
 
 export async function generateStaticHtml(styled: boolean) {
   const html = await getRenderedHtml(false);
-  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${html}`;
+  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${applyCodeCopy(html)}`;
 }
 
 /**
@@ -321,7 +321,7 @@ export async function generateStaticHtml(styled: boolean) {
  */
 export async function renderStaticHtml(markdown: string, styled: boolean) {
   const html = await renderMarkdown(markdown, false);
-  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${html}`;
+  return styled ? (await applyStyles(html)) : `<meta charset="UTF-8">\n${applyCodeCopy(html)}`;
 }
 
 async function getRenderedHtml(lineInfo = true) {

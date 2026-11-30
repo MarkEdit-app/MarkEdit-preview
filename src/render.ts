@@ -9,6 +9,7 @@ import { MarkEdit } from 'markedit-api';
 import { createFrontMatterPlugin } from './features/frontMatter';
 import { findAnchorTarget, headingAnchors } from './features/anchors';
 import { loadMermaid, renderMermaidDiagrams } from './features/mermaid';
+import { sanitizeHTML } from './features/sanitize';
 import { coreCss, previewThemeCss, alertsCss, hljsCss, codeCopyCss } from './styling';
 import { localized } from './shared/strings';
 import { hasFullHost } from './support/host';
@@ -19,7 +20,9 @@ import { syntaxAutoDetect, styledHtmlColorScheme, mathDelimiters, markdownItPres
  */
 export async function renderMarkdown(markdown: string, lineInfo = true) {
   await pluginsReady;
-  return mdit.render(markdown, { lineInfo });
+  const headingIDs = new Map<string, string>();
+  const html = mdit.render(markdown, { lineInfo, headingIDs });
+  return sanitizeHTML(html, headingIDs);
 }
 
 export async function renderTableBlocks(markdown: string) {
@@ -98,6 +101,8 @@ export async function renderKatexHTML(content: string) {
 }
 
 export function handlePostRender(process: () => void, container: HTMLElement) {
+  enableCodeCopy(container);
+
   if (__FULL_BUILD__) {
     renderMermaidDiagrams(container, process);
   } else {
@@ -117,14 +122,15 @@ export async function applyStyles(html: string) {
     '</body></html>',
   ];
 
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  components.push(codeCopyScript(template.content));
+
   if (__FULL_BUILD__) {
     components.push(stylify(hljsCss(styledHtmlColorScheme)));
 
     const { default: katexCss } = await import('../styles/katex.css?raw');
     components.push(stylify(katexCss));
-
-    const template = document.createElement('template');
-    template.innerHTML = html;
 
     if (template.content.querySelector('.mermaid') !== null) {
       const mermaid = `
@@ -148,6 +154,52 @@ export async function applyStyles(html: string) {
   }
 
   return components.join('\n');
+}
+
+export function applyCodeCopy(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+
+  return html + codeCopyScript(template.content);
+}
+
+// Keep this self-contained: exports reuse it without the extension runtime
+export function enableCodeCopy(container: ParentNode) {
+  container.querySelectorAll<HTMLElement>('.code-copy-wrapper').forEach(wrapper => {
+    const button = wrapper.querySelector<HTMLButtonElement>('.code-copy-button');
+    if (button?.onclick !== null) {
+      return;
+    }
+
+    const code = button.previousElementSibling;
+    if (!(code instanceof HTMLElement)) {
+      console.error('Failed to find the code block to copy');
+      return;
+    }
+
+    const mermaid = code.classList.contains('mermaid');
+    let source = code.dataset.code
+      ?? (mermaid ? code.textContent ?? '' : code.querySelector('code')?.textContent ?? code.innerText);
+    if (mermaid && !source.endsWith('\n')) {
+      source += '\n';
+    }
+
+    wrapper.onmouseenter = () => { button.style.opacity = '1'; };
+    wrapper.onmouseleave = () => { button.style.opacity = '0'; };
+    button.onclick = () => {
+      navigator.clipboard.writeText(source).catch(error => {
+        console.error('Failed to copy code:', error);
+      });
+
+      button.style.opacity = '0';
+    };
+  });
+}
+
+function codeCopyScript(container: ParentNode) {
+  return container.querySelector('.code-copy-button') === null
+    ? ''
+    : `\n<script>(${enableCodeCopy.toString()})(document);</script>`;
 }
 
 // Render the entire content as a standalone block
@@ -233,6 +285,11 @@ const pluginsReady = Promise.all(pluginInits).then(() => {
     const renderBlock = mdit.renderer.rules[type];
     mdit.renderer.rules[type] = (tokens, idx, options, env, self) => {
       const token = tokens[idx];
+      const headingID = type === 'heading_open' ? token.attrGet('id') : null;
+      if (headingID !== null && env?.headingIDs instanceof Map) {
+        env.headingIDs.set(headingID, token.tag);
+      }
+
       if (env?.lineInfo && token.map?.length === 2) {
         token.attrSet('data-line-from', String(token.map[0]));
         token.attrSet('data-line-to', String(token.map[1] - 1));
@@ -276,9 +333,9 @@ const pluginsReady = Promise.all(pluginInits).then(() => {
     mdit.renderer.rules[type] = (tokens, idx, options, env, self) => {
       const codeBlock = renderCode === undefined ? self.renderToken(tokens, idx, options) : renderCode(tokens, idx, options, env, self);
       return `
-      <div class="code-copy-wrapper" onmouseenter="this.querySelector('.code-copy-button').style.opacity='1'" onmouseleave="this.querySelector('.code-copy-button').style.opacity='0'">
+      <div class="code-copy-wrapper">
         ${codeBlock}
-        <button title="${localized('copyCode')}" aria-label="${localized('copyCode')}" class="code-copy-button" onclick="navigator.clipboard.writeText(this.previousElementSibling.dataset.code ?? this.previousElementSibling.innerText); this.style.opacity='0'">
+        <button title="${localized('copyCode')}" aria-label="${localized('copyCode')}" class="code-copy-button">
           <svg aria-hidden="true" height="16" viewBox="0 0 16 16" version="1.1" width="16">
             <path fill="currentColor" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path>
             <path fill="currentColor" d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path>
