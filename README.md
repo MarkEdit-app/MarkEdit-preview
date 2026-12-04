@@ -42,7 +42,6 @@ In [settings.json](https://github.com/MarkEdit-app/MarkEdit/wiki/Customization#a
 {
   "extension.markeditPreview": {
     "syncScroll": true,
-    "hidePreviewButtons": true,
     "syntaxAutoDetect": false,
     "imageHoverPreview": false,
     "allowUnsafeHtml": false,
@@ -74,7 +73,7 @@ In [settings.json](https://github.com/MarkEdit-app/MarkEdit/wiki/Customization#a
 ```
 
 - `syncScroll`: Whether to enable scroll synchronization.
-- `hidePreviewButtons`: Whether to hide the built-in preview buttons in side-by-side mode (not applicable for lite build).
+- `hidePreviewButtons` (deprecated): MarkEdit now automatically hides built-in preview buttons when this extension is loaded. Retained for older MarkEdit versions, where it controls hiding the buttons in side-by-side mode (full build only).
 - `syntaxAutoDetect`: Whether to enable automatic language detection for syntax highlighting in code blocks (not applicable for lite build).
 - `imageHoverPreview`: Whether to enable image preview on hover.
 - `allowUnsafeHtml`: Allow unsanitized HTML. Defaults to `false`; use only with trusted content.
