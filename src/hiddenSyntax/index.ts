@@ -19,7 +19,7 @@ import { inlineSyntaxDecorations } from './inline';
 import { footnoteReferences, footnoteDefinitionSyntax, linkSyntax, referenceDestinationResolver } from './link';
 import { hiddenSyntaxTheme } from './theme';
 import { unorderedListSyntax } from './unorderedList';
-import { correctedLineUp, correctedLineEnd, revealedSyntax, selectionReveals, inlineSyntaxRevealed, stablePointerSelection } from './selection';
+import { correctedVerticalMotion, correctedLineEnd, revealedSyntax, selectionReveals, inlineSyntaxRevealed, stablePointerSelection } from './selection';
 import { inlineRendering } from '../support/settings';
 
 const hiddenSyntax = Decoration.mark({ class: 'cm-md-syntaxHiddenSource' });
@@ -34,7 +34,7 @@ const hiddenSyntaxBaseExtension = [
   EditorView.editorAttributes.of({
     class: 'cm-md-syntaxHiddenMode',
   }),
-  correctedLineUp,
+  correctedVerticalMotion,
   revealedSyntax,
   correctedLineEnd,
   stablePointerSelection,

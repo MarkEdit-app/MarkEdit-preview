@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import './support';
 import { describe, expect, test, vi } from 'vitest';
-import { cursorCharLeft, cursorLineBoundaryLeft } from '@codemirror/commands';
+import { cursorCharLeft, cursorLineBoundaryLeft, standardKeymap } from '@codemirror/commands';
+import { syntaxTree } from '@codemirror/language';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap, runScopeHandlers, type ViewUpdate } from '@codemirror/view';
 import { hiddenSyntaxExtension } from '../../src/hiddenSyntax';
@@ -202,7 +204,7 @@ describe('Vertical motion', () => {
 
     const hitTest = vi.spyOn(window.editor, 'posAndSideAtCoords').mockReturnValue({ pos: 4, assoc: 1 });
     expect(cursorLineUp(window.editor)).toBe(true);
-    expect(window.editor.state.selection.main).toEqual(EditorSelection.cursor(4, 1, undefined, 24));
+    expect(window.editor.state.selection.main).toEqual(EditorSelection.cursor(1, 1, undefined, 24));
     expect(hitTest).toHaveBeenCalledOnce();
   });
 
@@ -218,7 +220,7 @@ describe('Vertical motion', () => {
     expect(hitTest).not.toHaveBeenCalled();
   });
 
-  test('keeps CodeMirror movement when it reaches the previous line', () => {
+  test('enters at the marker when Arrow Up reaches the hidden prefix directly', () => {
     const source = '\n## Heading\n';
     editor.setUp(source, hiddenSyntaxExtension);
     window.editor.dispatch({ selection: { anchor: source.length } });
@@ -226,8 +228,46 @@ describe('Vertical motion', () => {
 
     const hitTest = vi.spyOn(window.editor, 'posAndSideAtCoords');
     expect(cursorLineUp(window.editor)).toBe(true);
-    expect(window.editor.state.selection.main).toEqual(EditorSelection.cursor(4, 1, undefined, 24));
+    expect(window.editor.state.selection.main).toEqual(EditorSelection.cursor(1, 1, undefined, 24));
     expect(hitTest).not.toHaveBeenCalled();
+  });
+
+  test('enters at the marker when Arrow Down hits the start of the title', () => {
+    editor.setUp('Body\n###   Heading', hiddenSyntaxExtension);
+    const move = vi.spyOn(window.editor, 'moveVertically').mockReturnValue(EditorSelection.cursor(11, 1, undefined, 12));
+    const caret = window.editor.state.selection.main;
+
+    expect(runScopeHandlers(window.editor, new KeyboardEvent('keydown', { key: 'ArrowDown' }), 'editor')).toBe(true);
+    expect(move).toHaveBeenCalledExactlyOnceWith(caret, true);
+    expect(window.editor.state.selection.main).toEqual(EditorSelection.cursor(5, 1, undefined, 12));
+  });
+
+  test('leaves Arrow Down inside the title to the standard keymap', () => {
+    editor.setUp('\n## Heading', hiddenSyntaxExtension);
+    vi.spyOn(window.editor, 'moveVertically').mockReturnValue(EditorSelection.cursor(6));
+
+    expect(runScopeHandlers(window.editor, new KeyboardEvent('keydown', { key: 'ArrowDown' }), 'editor')).toBe(false);
+    expect(window.editor.state.selection.main.head).toBe(0);
+  });
+
+  test.each(['ArrowDown', 'ArrowUp'])('%s keeps the column inside a fenced Markdown heading marker', key => {
+    const source = '```markdown\ntext\n\n## Heading\n\ntext\n```';
+    editor.setUp(source, [
+      markdown({ codeLanguages: info => info === 'markdown' ? markdownLanguage : null }),
+      hiddenSyntaxExtension,
+      keymap.of(standardKeymap),
+    ]);
+
+    const view = window.editor;
+    const start = source.indexOf('##');
+    const blank = view.state.doc.line(key === 'ArrowDown' ? 3 : 5);
+    view.dispatch({ selection: EditorSelection.cursor(blank.from, 1, undefined, 12) });
+    expect(syntaxTree(view.state).resolveInner(start, 1).name).toBe('HeaderMark');
+
+    const moved = EditorSelection.cursor(start + 2, 1, undefined, 12);
+    vi.spyOn(view, 'moveVertically').mockReturnValue(moved);
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key }), 'editor')).toBe(true);
+    expect(view.state.selection.main).toEqual(moved);
   });
 
   test('extends Shift-ArrowUp to the corrected heading position', () => {
