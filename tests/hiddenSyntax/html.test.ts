@@ -71,6 +71,16 @@ describe('Hidden HTML', () => {
     expect(window.editor.state.doc.toString()).toBe(source);
   });
 
+  test('keeps HTML as source when sanitization cannot parse a document', () => {
+    vi.spyOn(DOMParser.prototype, 'parseFromString')
+      .mockReturnValue(document.implementation.createDocument(null, 'parsererror'));
+
+    const source = setUp();
+    expect(widget()).toBeNull();
+    expect(window.editor.contentDOM.textContent).toContain('<strong>Hello</strong>');
+    expect(window.editor.state.doc.toString()).toBe(source);
+  });
+
   test.each([
     ['Before **a <b>b</b> c** tail', true],
     ['Before <span>**a**</span> tail', false],

@@ -132,7 +132,7 @@ export class HtmlWidget extends WidgetType {
       SANITIZE_NAMED_PROPS: true,
     });
 
-    if (fragment.childElementCount === 0) {
+    if (fragment === null || fragment.childElementCount === 0) {
       return undefined;
     }
 

@@ -123,6 +123,11 @@ export class TableWidget extends WidgetType {
         SANITIZE_NAMED_PROPS: true,
       });
 
+      if (fragment === null) {
+        fail();
+        return;
+      }
+
       const rendered = fragment.querySelector('table');
       if (rendered === null) {
         fail();
