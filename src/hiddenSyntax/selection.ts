@@ -4,6 +4,7 @@ import { type Command, Direction, EditorView, keymap } from '@codemirror/view';
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 import { linkSyntax, referenceDestinationResolver } from './link';
 import { inlineSyntax } from './inline';
+import { atxHeadingSyntaxRange } from './heading';
 import { renderedBlockDecorations } from './block';
 
 type SyntaxRange = { from: number; to: number };
@@ -35,12 +36,9 @@ export const correctedLineEnd = Prec.high(keymap.of([
   { mac: 'Cmd-ArrowRight', run: cursorLineEnd, shift: selectLineEnd },
 ]));
 
-export const correctedLineUp = Prec.high(keymap.of([
-  {
-    key: 'ArrowUp',
-    run: cursorLineUp,
-    shift: selectLineUp,
-  },
+export const correctedVerticalMotion = Prec.high(keymap.of([
+  { key: 'ArrowUp', run: cursorLineUp, shift: selectLineUp },
+  { key: 'ArrowDown', run: cursorLineDown },
 ]));
 
 export const stablePointerSelection = EditorView.mouseSelectionStyle.of((view, startEvent) => {
@@ -262,8 +260,25 @@ function lineEndSelection(view: EditorView, selection: EditorSelection, extend: 
   }), selection.mainIndex);
 }
 
+function cursorLineDown(view: EditorView) {
+  const prefix = adjacentHeadingPrefix(view, true);
+  if (prefix === undefined) {
+    return false;
+  }
+
+  const moved = view.moveVertically(view.state.selection.main, true);
+  const range = headingEntry(prefix, moved);
+  if (range === moved) {
+    return false;
+  }
+
+  view.dispatch({ selection: EditorSelection.create([range]), scrollIntoView: true, userEvent: 'select' });
+  return true;
+}
+
 function moveLineUp(extend: boolean): Command {
   return view => {
+    const prefix = extend ? undefined : adjacentHeadingPrefix(view, false);
     const selection = EditorSelection.create(view.state.selection.ranges.map(originalRange => {
       let range = originalRange;
       if (extend && range.undirectional && range.head >= range.anchor) {
@@ -271,7 +286,7 @@ function moveLineUp(extend: boolean): Command {
       }
 
       let moved = extend || range.empty
-        ? moveToPreviousHeading(view, range)
+        ? headingEntry(prefix, moveToPreviousHeading(view, range))
         : EditorSelection.cursor(range.from);
       if (!extend && range.empty && moved.head === range.head) {
         moved = view.moveToLineBoundary(range, false);
@@ -324,6 +339,32 @@ function moveToPreviousHeading(view: Parameters<Command>[0], range: SelectionRan
   }
 
   return EditorSelection.cursor(hit.pos, hit.assoc, undefined, goal);
+}
+
+function adjacentHeadingPrefix(view: EditorView, forward: boolean) {
+  const { doc, selection } = view.state;
+  const caret = selection.main;
+  if (selection.ranges.length !== 1 || !caret.empty) {
+    return;
+  }
+
+  const line = doc.lineAt(caret.head);
+  const next = line.number + (forward ? 1 : -1);
+  if (caret.head !== line.from || next < 1 || next > doc.lines) {
+    return;
+  }
+
+  const start = doc.line(next).from;
+  const mark = syntaxTree(view.state).resolve(start, 1);
+  return mark.from === start ? atxHeadingSyntaxRange(mark, view.state) : undefined;
+}
+
+function headingEntry(prefix: SyntaxRange | undefined, moved: SelectionRange) {
+  if (prefix !== undefined && moved.head > prefix.from && moved.head <= prefix.to) {
+    return EditorSelection.cursor(prefix.from, 1, moved.bidiLevel ?? undefined, moved.goalColumn);
+  }
+
+  return moved;
 }
 
 function isAtxHeading(view: Parameters<Command>[0], pos: number) {
