@@ -412,6 +412,22 @@ describe('Hidden tables', () => {
     expect(renderedTable()?.querySelector('a')?.tabIndex).toBe(-1);
   });
 
+  test('reveals table source when sanitization cannot parse a document', async () => {
+    vi.spyOn(renderer, 'renderTableBlocks').mockResolvedValue([
+      { fromLine: 1, toLine: 3, html: '<table><tr><td>Content</td></tr></table>' },
+    ]);
+
+    vi.spyOn(DOMParser.prototype, 'parseFromString')
+      .mockReturnValue(document.implementation.createDocument(null, 'parsererror'));
+
+    setUp();
+    expect(widget()).not.toBeNull();
+
+    await vi.waitFor(() => expect(widget()).toBeNull());
+    expect(window.editor.contentDOM.textContent).toContain('| Name | Value |');
+    expect(window.editor.state.doc.toString()).toBe(source);
+  });
+
   test('preserves KaTeX MathML and SVG through fragment sanitization', async () => {
     setUp('| Math |\n| --- |\n| $\\sqrt{x} + \\frac{1}{2}$ |\n\nAfter');
     await vi.waitFor(() => expect(renderedTable()?.querySelector('.katex')).toBeTruthy());

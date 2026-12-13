@@ -1870,10 +1870,10 @@ dompurify@^3.4.17:
   optionalDependencies:
     "@types/trusted-types" "^2.0.7"
 
-dompurify@^3.5.0:
-  version "3.5.0"
-  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.0.tgz#4df6b4440b60c8ce3de64d743a11aef9fd4a2891"
-  integrity sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==
+dompurify@^3.5.1:
+  version "3.5.1"
+  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.1.tgz#554f0ec067e61a0952c4d922e4a89b0809331558"
+  integrity sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==
   optionalDependencies:
     "@types/trusted-types" "^2.0.7"
 
@@ -2285,10 +2285,10 @@ js-yaml@^4.1.1:
   dependencies:
     argparse "^2.0.1"
 
-js-yaml@^5.5.0:
-  version "5.5.0"
-  resolved "https://registry.npmmirror.com/js-yaml/-/js-yaml-5.5.0.tgz#ec843f09ffb2a54b6758a41eee109a1815d16442"
-  integrity sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==
+js-yaml@^5.6.0:
+  version "5.6.0"
+  resolved "https://registry.yarnpkg.com/js-yaml/-/js-yaml-5.6.0.tgz#e17aa1605da9959a9e04b758a721eaeae2730c15"
+  integrity sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g==
   dependencies:
     argparse "^3.0.3"
 
@@ -2546,10 +2546,10 @@ marked@^16.3.0:
   resolved "https://registry.yarnpkg.com/marked/-/marked-16.4.2.tgz#4959a64be6c486f0db7467ead7ce288de54290a3"
   integrity sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==
 
-markedit-api@^0.44.0:
-  version "0.44.0"
-  resolved "https://registry.yarnpkg.com/markedit-api/-/markedit-api-0.44.0.tgz#326fc5fee58fa96a9d5ba79256f40a3493ec1a23"
-  integrity sha512-BX+XmlXEOv2JgZQkN/iNXTsmjl3pqydwOsyhGezkRlTJR/pSFdTYGxcWORl7RPqQ4jFjDe+Zi86TkwBs5JlTfg==
+markedit-api@^0.45.0:
+  version "0.45.0"
+  resolved "https://registry.yarnpkg.com/markedit-api/-/markedit-api-0.45.0.tgz#724515575e67e66d86dc735dcf0ea1b4c5ed7d9b"
+  integrity sha512-uWbqq1SnV0p9M9ZBO+dhWKjmurUH3EiB3SPs9cvXQc+S2OPNmSOFSEZQ7DNDD5RuXHL7cJfoB4UZv8eGT1fvfw==
 
 "markedit-katex@https://github.com/MarkEdit-app/MarkEdit-katex#v1.1.8":
   version "1.1.8"
@@ -2569,10 +2569,10 @@ mdurl@^2.1.0:
   resolved "https://registry.npmmirror.com/mdurl/-/mdurl-2.1.0.tgz#d711d3f7bce7f22c487c91be78545f356fa96573"
   integrity sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg==
 
-mermaid@^12.3.0:
-  version "12.3.0"
-  resolved "https://registry.yarnpkg.com/mermaid/-/mermaid-12.3.0.tgz#e860165e0a19778ebef98038c0436bbee6783ba9"
-  integrity sha512-4113TdXeLAsMruJ79OpFL5O8+LTFXhQqZ260rF3tgUmiNAtRm4Uume04I+65PRN6yZ69J4f8rVYWW8zRk65UYw==
+mermaid@^12.4.1:
+  version "12.4.1"
+  resolved "https://registry.yarnpkg.com/mermaid/-/mermaid-12.4.1.tgz#989d060cb9715fed849a74ad550911519300fcc5"
+  integrity sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==
   dependencies:
     "@braintree/sanitize-url" "^7.1.2"
     "@iconify/utils" "^3.0.2"
