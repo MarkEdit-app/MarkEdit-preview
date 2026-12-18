@@ -196,6 +196,66 @@ describe('Syntax-aware line-end navigation', () => {
 });
 
 describe('Vertical motion', () => {
+  function verticalSteps(source: string, start: number) {
+    editor.setUp(source, [hiddenSyntaxExtension, keymap.of(standardKeymap)]);
+    const view = window.editor;
+    view.dispatch({ selection: { anchor: start } });
+    const move = vi.spyOn(view, 'moveVertically');
+    return (key: 'ArrowUp' | 'ArrowDown', hit: number, expected = hit) => {
+      move.mockReturnValue(EditorSelection.cursor(hit, 1, undefined, 32));
+      expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key }), 'editor')).toBe(true);
+      expect(view.state.selection.main).toMatchObject({ head: expected, goalColumn: 32 });
+    };
+  }
+
+  test.each(['', ' ', 'Hi', 'Something'])('restores the heading caret after moving up to "%s" and back', text => {
+    const source = `${text}\n## MarkEdit`;
+    const start = source.indexOf('MarkEdit');
+    const step = verticalSteps(source, start);
+    step('ArrowUp', Math.min(text.length, 3));
+    step('ArrowDown', start + 3, start);
+    expect(window.editor.state.selection.main.assoc).toBe(0);
+  });
+
+  test('remembers the heading across intervening lines', () => {
+    const start = '## Mar'.length;
+    const step = verticalSteps('## MarkEdit\n\nSomething', start);
+    const blank = window.editor.state.doc.line(2).from;
+
+    step('ArrowDown', blank);
+    step('ArrowDown', window.editor.state.doc.line(3).from + start);
+    step('ArrowUp', blank);
+    step('ArrowUp', start + 3, start);
+  });
+
+  test('restores only the most recently visited heading', () => {
+    const source = '## First\nSomething\n## Second';
+    const step = verticalSteps(source, 3);
+    const body = source.indexOf('Something') + 3;
+    const second = source.indexOf('Second');
+
+    step('ArrowDown', body);
+    step('ArrowDown', second);
+    step('ArrowUp', body);
+    step('ArrowDown', second + 3, second);
+    step('ArrowUp', body);
+    step('ArrowUp', source.indexOf('First') + 3);
+  });
+
+  test.each(['edit', 'click'])('forgets the heading position after an intervening %s', action => {
+    const step = verticalSteps('\n## MarkEdit', 4);
+    const view = window.editor;
+    step('ArrowUp', 0);
+
+    if (action === 'edit') {
+      view.dispatch({ changes: { from: view.state.doc.length, insert: '!' } });
+    } else {
+      view.dispatch({ selection: { anchor: 0 }, userEvent: 'select.pointer' });
+    }
+
+    step('ArrowDown', 7);
+  });
+
   test('corrects Arrow Up when CodeMirror skips an ATX heading', () => {
     const source = '\n## Heading\n';
     editor.setUp(source, hiddenSyntaxExtension);
