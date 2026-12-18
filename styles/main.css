@@ -1,5 +1,4 @@
-body .markdown-body details summary,
-body .markdown-body .task-list-item.enabled label {
+body .markdown-body details summary {
   cursor: default;
 }
 

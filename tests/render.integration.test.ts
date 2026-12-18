@@ -148,7 +148,8 @@ describe.each([false, true])('bundled renderer integration (lite: %s)', lite => 
     const tasks = [...root.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox')];
     expect(tasks.map(task => task.checked)).toEqual([false, true]);
     expect(tasks.map(task => task.disabled)).toEqual([!fullHost, !fullHost]);
-    expect(tasks.every(task => task.closest('label') !== null)).toBe(true);
+    expect(tasks.every(task => task.closest('label') === null)).toBe(true);
+    expect(tasks.map(task => task.getAttribute('aria-label'))).toEqual(['Pending task', 'Completed task']);
     expect(root.querySelector('li.task-list-item')?.getAttribute('data-line-from')).toBe('13');
 
     expect(root.querySelector('h1')?.getAttribute('data-line-from')).toBe('4');

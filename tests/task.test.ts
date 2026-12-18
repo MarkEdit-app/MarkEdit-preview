@@ -21,6 +21,36 @@ describe('task list rendering', () => {
     const html = await renderMarkdown('- [x] done\n');
     expect(html).toContain('checked=""');
   });
+
+  it('only toggles when the checkbox itself is clicked', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = await renderMarkdown('- [ ] **Read** [the docs](#docs)\n  - [x] child');
+    const checkbox = root.querySelector('input')!;
+    expect(checkbox.getAttribute('aria-label')).toBe('Read the docs');
+
+    root.querySelector('strong')!.click();
+    expect(checkbox.checked).toBe(false);
+
+    root.querySelector('a')!.click();
+    expect(checkbox.checked).toBe(false);
+
+    checkbox.click();
+    expect(checkbox.checked).toBe(true);
+  });
+
+  it('names image-only tasks without including subsequent paragraphs', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = await renderMarkdown('- [ ] ![Map](map.png)\n\n  More details');
+    expect(root.querySelector('input')?.getAttribute('aria-label')).toBe('Map');
+  });
+
+  it('includes image alternatives in task names in reading order without removing images', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = await renderMarkdown('- [ ] Deploy from ![Staging](stage.png) to [![Production](prod.png)](#prod)');
+    expect(root.querySelector('input')?.getAttribute('aria-label')).toBe('Deploy from Staging to Production');
+    expect(root.querySelectorAll('img')).toHaveLength(2);
+    expect(root.querySelector('a img')?.getAttribute('alt')).toBe('Production');
+  });
 });
 
 describe('resolveTaskToggle', () => {

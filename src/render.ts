@@ -25,6 +25,13 @@ export async function renderMarkdown(markdown: string, lineInfo = true) {
   const template = document.createElement('template');
   template.innerHTML = sanitizeHTML(html, headingIDs);
 
+  // The plugin's label isolates the task text from nested lists, but must not forward clicks
+  for (const checkbox of template.content.querySelectorAll('.task-list-item label > input.task-list-item-checkbox:first-child')) {
+    const label = checkbox.parentElement!;
+    checkbox.setAttribute('aria-label', taskLabelText(label) || 'Task');
+    label.replaceWith(...label.childNodes);
+  }
+
   // Always open raw HTML links outside the editor
   for (const link of template.content.querySelectorAll('a, area')) {
     const href = link.getAttribute('href') ?? link.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
@@ -210,6 +217,19 @@ export function enableCodeCopy(container: ParentNode) {
       button.style.opacity = '0';
     };
   });
+}
+
+function taskLabelText(label: HTMLElement) {
+  if (label.querySelector('img') === null) {
+    return label.textContent.trim();
+  }
+
+  const cloned = label.cloneNode(true) as HTMLElement;
+  for (const image of cloned.querySelectorAll('img')) {
+    image.replaceWith(image.alt);
+  }
+
+  return cloned.textContent.trim();
 }
 
 function codeCopyScript(container: ParentNode) {
