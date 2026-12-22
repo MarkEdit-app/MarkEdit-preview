@@ -104,7 +104,7 @@ export function setUp() {
   });
 }
 
-export function setViewMode(mode: ViewMode, needsDisplay = true) {
+export function setViewMode(mode: ViewMode, needsDisplay = true, focusEditor = true) {
   const oldMode = currentViewMode();
   states.viewMode = mode;
   invalidateViewModeToolbar();
@@ -119,7 +119,7 @@ export function setViewMode(mode: ViewMode, needsDisplay = true) {
   const editorView = MarkEdit.editorView;
   setHiddenSyntaxMode(editorView, mode === ViewMode.syntaxHidden);
 
-  if (isEditorOnlyMode()) {
+  if (isEditorOnlyMode() && focusEditor) {
     // Don't call contentDOM.focus() here, it scrolls to the top
     editorView.focus();
   } else if (mode === ViewMode.preview) {
@@ -195,7 +195,7 @@ export function restoreViewMode() {
     return;
   }
 
-  setViewMode(newMode, true);
+  setViewMode(newMode, true, false);
 }
 
 export function currentViewMode() {

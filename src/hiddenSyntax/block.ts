@@ -7,7 +7,7 @@ import { MermaidWidget } from './components/mermaid';
 import { TableWidget, tableRenderFailed } from './components/table';
 import { HtmlWidget, htmlFragments } from './components/html';
 import { inlineRenderingConfig } from './config';
-import { selectionReveals } from './selection';
+import { activeSelectionRanges, selectionReveals } from './selection';
 import { renderTableBlocks } from '../render';
 
 interface BlockDecorationState {
@@ -226,7 +226,7 @@ function hideSelectedBlocks(decorations: DecorationSet, state: EditorState) {
         if (to < state.doc.length) {
           // Keep source for typing on the next blank line, not vertical navigation.
           const nextLine = state.doc.lineAt(to + 1);
-          if (nextLine.text.trim() === '' && state.selection.ranges.some(range =>
+          if (nextLine.text.trim() === '' && activeSelectionRanges(state).some(range =>
             range.empty && range.goalColumn === undefined && range.head >= nextLine.from && range.head <= nextLine.to)) {
             return false;
           }

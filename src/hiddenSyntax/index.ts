@@ -19,8 +19,18 @@ import { inlineSyntaxDecorations } from './inline';
 import { footnoteReferences, footnoteDefinitionSyntax, linkSyntax, referenceDestinationResolver } from './link';
 import { hiddenSyntaxTheme } from './theme';
 import { unorderedListSyntax } from './unorderedList';
-import { correctedVerticalMotion, correctedLineEnd, revealedSyntax, selectionReveals, inlineSyntaxRevealed, stablePointerSelection } from './selection';
 import { inlineRendering } from '../support/settings';
+
+import {
+  correctedVerticalMotion,
+  correctedLineEnd,
+  revealedSyntax,
+  selectionReveals,
+  inlineSyntaxRevealed,
+  stablePointerSelection,
+  editorFocused,
+  shouldUpdateSyntax,
+} from './selection';
 
 const hiddenSyntax = Decoration.mark({ class: 'cm-md-syntaxHiddenSource' });
 const hiddenQuoteSyntax = Decoration.mark({ class: 'cm-md-syntaxHiddenSource cm-md-syntaxHiddenQuoteMark' });
@@ -46,12 +56,7 @@ const hiddenSyntaxBaseExtension = [
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged
-          || update.selectionSet
-          || update.viewportChanged
-          || update.geometryChanged
-          || update.startState.field(revealedSyntax) !== update.state.field(revealedSyntax)
-          || update.transactions.some(transaction => transaction.reconfigured)) {
+        if (shouldUpdateSyntax(update) || update.startState.field(revealedSyntax) !== update.state.field(revealedSyntax)) {
           this.decorations = hiddenSyntaxDecorations(update.view);
         }
       }
@@ -70,6 +75,11 @@ export function createHiddenSyntaxExtension(rendering = inlineRendering) {
 }
 
 export const hiddenSyntaxExtension = createHiddenSyntaxExtension();
+
+export function extensionForView(view: EditorView) {
+  const focused = view.hasFocus;
+  return [hiddenSyntaxExtension, editorFocused.init(() => focused)];
+}
 
 function hiddenSyntaxDecorations(view: EditorView) {
   const ranges: Range<Decoration>[] = [];

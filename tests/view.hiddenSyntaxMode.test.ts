@@ -261,9 +261,11 @@ describe('Syntax-hidden mode', () => {
     vi.resetModules();
     localStorage.setItem('ui.view-mode', String(view.ViewMode.syntaxHidden));
     const restoredView = await import('../src/view');
+    mocks.editorView.focus.mockClear();
     restoredView.restoreViewMode();
     expect(restoredView.currentViewMode()).toBe(restoredView.ViewMode.syntaxHidden);
     expect(mocks.setHiddenSyntaxMode).toHaveBeenLastCalledWith(mocks.editorView, true);
+    expect(mocks.editorView.focus).not.toHaveBeenCalled();
   });
 
   test('reapplies syntax-hidden mode after editor replacement', async () => {

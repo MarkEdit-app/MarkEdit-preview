@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
-import { selectionReveals } from '../selection';
+import { selectionReveals, shouldUpdateSyntax } from '../selection';
 
 export interface TaskCheckboxDescriptor {
   from: number;
@@ -27,12 +27,7 @@ export const taskCheckboxes = [
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged
-          || update.selectionSet
-          || update.viewportChanged
-          || update.geometryChanged
-          || update.startState.readOnly !== update.state.readOnly
-          || update.transactions.some(transaction => transaction.reconfigured)) {
+        if (shouldUpdateSyntax(update) || update.startState.readOnly !== update.state.readOnly) {
           this.decorations = taskCheckboxDecorations(update.view);
         }
       }

@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { Direction, RectangleMarker, layer } from '@codemirror/view';
 import type { EditorView } from '@codemirror/view';
 import { unorderedListSyntax } from '../unorderedList';
+import { shouldUpdateSyntax } from '../selection';
 
 export interface UnorderedListBulletDescriptor {
   from: number;
@@ -12,11 +13,7 @@ export const unorderedListBullets = layer({
   above: false,
   class: 'cm-md-syntaxHiddenListBulletLayer',
   markers: unorderedListBulletMarkers,
-  update: update => update.docChanged
-    || update.selectionSet
-    || update.viewportChanged
-    || update.geometryChanged
-    || update.transactions.some(transaction => transaction.reconfigured),
+  update: shouldUpdateSyntax,
   mount: element => element.setAttribute('aria-hidden', 'true'),
 });
 
