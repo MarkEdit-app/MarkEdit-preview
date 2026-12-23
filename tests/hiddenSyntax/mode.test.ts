@@ -1,11 +1,44 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 import { editorText } from './support';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { lineNumbers } from '@codemirror/view';
 import { hiddenSyntaxModeExtension, setHiddenSyntaxMode } from '../../src/hiddenSyntax/mode';
 import * as editor from '../support/editor';
 
 describe('Syntax-hidden mode', () => {
+  test('restores the caret without revealing syntax until the editor gains focus', async () => {
+    editor.setUp('# One\n# Two', hiddenSyntaxModeExtension);
+    const view = window.editor;
+    view.dispatch({ selection: { anchor: 10 } });
+    await setHiddenSyntaxMode(view, true);
+    expect(editorText()).toBe('One\nTwo');
+
+    view.focus();
+    await vi.waitFor(() => expect(editorText()).toBe('One\n# Two'));
+    view.contentDOM.blur();
+    await vi.waitFor(() => expect(editorText()).toBe('One\nTwo'));
+    expect(view.state.selection.main.head).toBe(10);
+  });
+
+  test('hides selected markup on blur and reveals it again without changing the selection', async () => {
+    editor.setUp('**bold** text', hiddenSyntaxModeExtension);
+    const view = window.editor;
+    view.dispatch({ selection: { anchor: 2, head: 6 } });
+    view.focus();
+
+    await setHiddenSyntaxMode(view, true);
+    expect(editorText()).toBe('**bold** text');
+    view.contentDOM.blur();
+    await vi.waitFor(() => expect(editorText()).toBe('bold text'));
+    view.focus();
+
+    // Other extensions can dispatch updates while CodeMirror restores focus
+    view.dispatch({});
+    view.dispatch({});
+    await vi.waitFor(() => expect(editorText()).toBe('**bold** text'));
+    expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 6 });
+  });
+
   test('keeps a later disable while the extension loads', async () => {
     editor.setUp('# Heading', hiddenSyntaxModeExtension);
 

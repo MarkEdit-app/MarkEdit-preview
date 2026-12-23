@@ -10,7 +10,7 @@ on:
 jobs:
   markedit-preview:
     name: MarkEdit Preview
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false
     env:
       node-version: '22.x'

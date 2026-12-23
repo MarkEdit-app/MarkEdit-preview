@@ -3,7 +3,7 @@ import { Direction, RectangleMarker, layer } from '@codemirror/view';
 import type { EditorView } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { blockquoteStyleRange } from '../blockquote';
-import { selectionReveals } from '../selection';
+import { selectionReveals, shouldUpdateSyntax } from '../selection';
 
 export interface BlockquoteBarDescriptor {
   line: number;
@@ -27,11 +27,7 @@ export const blockquoteBars = layer({
   above: false,
   class: 'cm-md-syntaxHiddenBlockquoteLayer',
   markers: blockquoteBarMarkers,
-  update: update => update.docChanged
-    || update.selectionSet
-    || update.viewportChanged
-    || update.geometryChanged
-    || update.transactions.some(transaction => transaction.reconfigured),
+  update: shouldUpdateSyntax,
   mount: element => element.setAttribute('aria-hidden', 'true'),
 });
 

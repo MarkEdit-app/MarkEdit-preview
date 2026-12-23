@@ -1,11 +1,44 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, Prec, StateEffect, StateField, type EditorState, type SelectionRange } from '@codemirror/state';
-import { type Command, Direction, EditorView, keymap } from '@codemirror/view';
+import { type Command, Direction, EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 import { linkSyntax, referenceDestinationResolver } from './link';
 import { inlineSyntax } from './inline';
 import { atxHeadingSyntaxRange } from './heading';
 import { renderedBlockDecorations } from './block';
+
+const focusChanged = StateEffect.define<boolean>();
+export const editorFocused = StateField.define<boolean>({
+  create: () => false,
+  update(focused, transaction) {
+    return transaction.effects.find(effect => effect.is(focusChanged))?.value ?? focused;
+  },
+  provide: field => EditorView.updateListener.of(update => {
+    if (!update.focusChanged) {
+      return;
+    }
+
+    // Selection restoration can supersede a queued focus transaction.
+    // Read the latest state after CodeMirror finishes the update.
+    const { view } = update;
+    queueMicrotask(() => {
+      const previous = view.state.field(field, false);
+      const focused = view.hasFocus;
+      if (previous !== undefined && previous !== focused) {
+        view.dispatch({ effects: focusChanged.of(focused) });
+      }
+    });
+  }),
+});
+
+export function shouldUpdateSyntax(update: ViewUpdate) {
+  return update.docChanged
+    || update.selectionSet
+    || update.viewportChanged
+    || update.geometryChanged
+    || update.startState.field(editorFocused, false) !== update.state.field(editorFocused, false)
+    || update.transactions.some(transaction => transaction.reconfigured);
+}
 
 type SyntaxRange = { from: number; to: number };
 const revealSyntax = StateEffect.define<readonly SyntaxRange[]>();
@@ -40,7 +73,7 @@ const headingOrigin = StateField.define<SelectionRange | undefined>({
 export const revealedSyntax = StateField.define<readonly SyntaxRange[]>({
   create: () => [],
   update(ranges, transaction) {
-    if (transaction.docChanged) {
+    if (transaction.docChanged || transaction.effects.some(effect => effect.is(focusChanged) && !effect.value)) {
       return [];
     }
 
@@ -130,8 +163,12 @@ export const stablePointerSelection = EditorView.mouseSelectionStyle.of((view, s
   };
 });
 
+export function activeSelectionRanges(state: EditorState) {
+  return state.field(editorFocused, false) === false ? [] : state.selection.ranges;
+}
+
 export function selectionReveals(state: EditorState, from: number, to: number) {
-  return state.selection.ranges.some(range => range.from <= to && range.to >= from);
+  return activeSelectionRanges(state).some(range => range.from <= to && range.to >= from);
 }
 
 export function inlineSyntaxRevealed(state: EditorState, from: number, to: number) {
