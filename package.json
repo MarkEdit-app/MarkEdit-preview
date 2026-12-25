@@ -1,6 +1,6 @@
 {
   "name": "markedit-preview",
-  "version": "1.15.2",
+  "version": "1.15.3",
   "description": "Markdown preview for MarkEdit.",
   "scripts": {
     "test": "vitest run",
