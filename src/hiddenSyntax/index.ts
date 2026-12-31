@@ -29,6 +29,7 @@ import {
   inlineSyntaxRevealed,
   stablePointerSelection,
   editorFocused,
+  highlightedMatches,
   shouldUpdateSyntax,
 } from './selection';
 
@@ -78,7 +79,7 @@ export const hiddenSyntaxExtension = createHiddenSyntaxExtension();
 
 export function extensionForView(view: EditorView) {
   const focused = view.hasFocus;
-  return [hiddenSyntaxExtension, editorFocused.init(() => focused)];
+  return [hiddenSyntaxExtension, editorFocused.init(() => focused), highlightedMatches];
 }
 
 function hiddenSyntaxDecorations(view: EditorView) {

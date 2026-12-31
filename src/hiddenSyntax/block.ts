@@ -1,4 +1,5 @@
 import { foldedRanges, syntaxTree } from '@codemirror/language';
+import { getSearchQuery, searchPanelOpen } from '@codemirror/search';
 import { type EditorState, type Range, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
@@ -204,6 +205,11 @@ function mermaidDecoration(node: SyntaxNodeRef, state: EditorState) {
 function hideSelectedBlocks(decorations: DecorationSet, state: EditorState) {
   if (decorations.size === 0) {
     return decorations;
+  }
+
+  // Block replacements exclude their source from CodeMirror's visible search ranges
+  if (searchPanelOpen(state) && getSearchQuery(state).valid) {
+    return Decoration.none;
   }
 
   return decorations.update({
