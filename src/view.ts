@@ -21,6 +21,7 @@ import { previewThemeCss, hljsCss, codeCopyCss } from './styling';
 const containerView = document.body;
 const gutterView = document.createElement('div');
 const previewPane = document.createElement('div');
+const isRightToLeft = MarkEdit.editorConfig?.runtimeInfo?.layoutDirection === 'rtl';
 
 // The default cursor styling doesn't work well when the container is body
 const draggingStyle = appendStyle(
@@ -127,8 +128,15 @@ export function setViewMode(mode: ViewMode, needsDisplay = true, focusEditor = t
     editorView.contentDOM.blur();
   }
 
+  // Swap panes without reversing split-grid's drag coordinates or changing text direction
+  if (isRightToLeft) {
+    previewPane.style.order = mode === ViewMode.sideBySide ? '-1' : '';
+  }
+
   if (mode === ViewMode.sideBySide) {
     containerView.classList.add(ClassNames.containerClass);
+    updateGutterStyle();
+
     states.splitter ??= Split({
       columnGutters: [{ track: 1, element: gutterView }],
       minSize: 150,
@@ -353,7 +361,8 @@ async function getRenderedHtml(lineInfo = true) {
 
 function updateGutterStyle() {
   const backgroundColor = getComputedStyle(previewPane).backgroundColor;
-  gutterView.style.background = `linear-gradient(to right, transparent 50%, ${backgroundColor} 50%)`;
+  const previewSide = isRightToLeft ? 'left' : 'right';
+  gutterView.style.background = `linear-gradient(to ${previewSide}, transparent 50%, ${backgroundColor} 50%)`;
 }
 
 function setPageZoom(value: string) {

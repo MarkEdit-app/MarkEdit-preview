@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   },
   setHiddenSyntaxMode: vi.fn(),
   destroySplitter: vi.fn(),
+  runtimeInfo: undefined as { layoutDirection?: 'ltr' | 'rtl' } | undefined,
   viewModes: ['edit', 'side-by-side', 'preview', 'syntax-hidden'],
   invalidateToolbarItem: vi.fn(),
 }));
@@ -28,6 +29,7 @@ const {
 vi.mock('markedit-api', () => ({
   MarkEdit: {
     get editorView() { return mocks.editorView; },
+    get editorConfig() { return { runtimeInfo: mocks.runtimeInfo }; },
     editorAPI: { getText: vi.fn(() => '') },
     invalidateToolbarItem: mocks.invalidateToolbarItem,
   },
@@ -78,7 +80,11 @@ beforeEach(() => {
   vi.mocked(syncScrollProgress).mockClear();
   vi.mocked(renderMarkdown).mockReset();
   localStorage.clear();
+
   document.body.innerHTML = '';
+  document.body.classList.remove('markdown-container');
+
+  mocks.runtimeInfo = undefined;
   mocks.setHiddenSyntaxMode.mockClear();
   mocks.destroySplitter.mockClear();
   mocks.invalidateToolbarItem.mockClear();
@@ -89,6 +95,34 @@ beforeEach(() => {
     focus: vi.fn(),
     hasFocus: false,
   };
+});
+
+describe('Side-by-side layout', () => {
+  test.each([
+    { runtimeInfo: { layoutDirection: 'rtl' }, order: '-1', side: 'left' },
+    { runtimeInfo: { layoutDirection: 'ltr' }, order: '', side: 'right' },
+    { runtimeInfo: {}, order: '', side: 'right' },
+    { runtimeInfo: undefined, order: '', side: 'right' },
+  ] as const)('positions the preview and divider for $runtimeInfo', async ({ runtimeInfo, order, side }) => {
+    vi.resetModules();
+    mocks.runtimeInfo = runtimeInfo;
+    const view = await import('../src/view');
+    view.setUp();
+
+    const pane = view.getPreviewPane();
+    pane.style.backgroundColor = 'rgb(10, 20, 30)';
+    view.setViewMode(view.ViewMode.sideBySide, false);
+
+    expect(pane.style.order).toBe(order);
+    const gutter = document.querySelector<HTMLElement>('.markdown-gutter');
+    expect(gutter?.style.backgroundImage).toContain(`to ${side},`);
+    expect(document.body.dir).toBe('');
+    expect(pane.dir).toBe('');
+
+    view.setViewMode(view.ViewMode.preview, false);
+    expect(pane.style.order).toBe('');
+    view.setViewMode(view.ViewMode.edit, false);
+  });
 });
 
 describe('Preview refresh positioning', () => {
