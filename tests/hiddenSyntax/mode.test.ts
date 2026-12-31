@@ -1,11 +1,70 @@
 // @vitest-environment jsdom
 import { editorText } from './support';
 import { describe, expect, test, vi } from 'vitest';
+import { closeSearchPanel, findNext, highlightSelectionMatches, openSearchPanel, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { lineNumbers } from '@codemirror/view';
+import { inlineRenderingConfig } from '../../src/hiddenSyntax/config';
 import { hiddenSyntaxModeExtension, setHiddenSyntaxMode } from '../../src/hiddenSyntax/mode';
 import * as editor from '../support/editor';
 
 describe('Syntax-hidden mode', () => {
+  test('reveals all Find matches even after moving the caret', async () => {
+    const source = '[One](first) [Two](second) end';
+    editor.setUp(source, hiddenSyntaxModeExtension);
+    const view = window.editor;
+    await setHiddenSyntaxMode(view, true);
+    openSearchPanel(view);
+
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 's' })) });
+    expect(editorText()).toBe(source);
+
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'first' })) });
+    view.focus();
+    editor.selectRange(source.length);
+    await Promise.resolve();
+    expect(editorText()).toBe('[One](first) Two end');
+
+    closeSearchPanel(view);
+    expect(editorText()).toBe('One Two end');
+  });
+
+  test('reveals selection matches without opening Find', async () => {
+    const source = 'url [Link](url)';
+    editor.setUp(source, [hiddenSyntaxModeExtension, highlightSelectionMatches()]);
+    await setHiddenSyntaxMode(window.editor, true);
+
+    editor.selectRange(0, 3);
+    expect(editorText()).toBe(source);
+    editor.selectRange(0, 0);
+    expect(editorText()).toBe('url Link');
+  });
+
+  test('shows table source while Find has a valid query, even without a match', async () => {
+    const cell = 'a'.repeat(600);
+    const source = `Before\n\n| Name |\n| --- |\n| ${cell} |\n| needle |\n| ${cell} |\n\nAfter`;
+    editor.setUp(source, [hiddenSyntaxModeExtension, inlineRenderingConfig.of(['table'])]);
+
+    const view = window.editor;
+    const table = () => view.dom.querySelector('.cm-md-syntaxHiddenTable');
+    await setHiddenSyntaxMode(view, true);
+    openSearchPanel(view);
+    expect(table()).not.toBeNull();
+
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'a$', regexp: true })) });
+    expect(table()).toBeNull();
+    expect(view.dom.querySelector('.cm-searchMatch')).toBeNull();
+
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: '' })) });
+    expect(table()).not.toBeNull();
+
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'needle' })) });
+    findNext(view);
+    expect(view.dom.querySelector('.cm-searchMatch-selected')?.textContent).toBe('needle');
+
+    closeSearchPanel(view);
+    expect(table()).not.toBeNull();
+  });
+
   test('restores the caret without revealing syntax until the editor gains focus', async () => {
     editor.setUp('# One\n# Two', hiddenSyntaxModeExtension);
     const view = window.editor;

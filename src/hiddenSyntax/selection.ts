@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, Prec, StateEffect, StateField, type EditorState, type SelectionRange } from '@codemirror/state';
-import { type Command, Direction, EditorView, keymap, type ViewUpdate } from '@codemirror/view';
+import { highlightSelectionMatches, search } from '@codemirror/search';
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, type SelectionRange } from '@codemirror/state';
+import { type Command, type DecorationSet, Direction, EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 import { linkSyntax, referenceDestinationResolver } from './link';
 import { inlineSyntax } from './inline';
@@ -31,12 +32,46 @@ export const editorFocused = StateField.define<boolean>({
   }),
 });
 
+const matchesChanged = StateEffect.define<readonly DecorationSet[]>();
+export const highlightedMatches = StateField.define<readonly DecorationSet[]>({
+  create: () => [],
+  update(matches, transaction) {
+    return transaction.effects.find(effect => effect.is(matchesChanged))?.value ?? matches;
+  },
+  provide(field) {
+    // Isolate the two match providers so we can read their cached decorations from
+    // the live view without running unrelated decorators or searching the text again.
+    const providers = EditorState.create({
+      extensions: [search(), highlightSelectionMatches()],
+    }).facet(EditorView.decorations);
+
+    return EditorView.updateListener.of(({ view }) => {
+      const previous = view.state.field(field, false);
+      if (previous === undefined) {
+        return;
+      }
+
+      const matches = providers.map(provider => typeof provider === 'function'
+        ? provider(view)
+        : provider,
+      ).filter(set => set.size > 0);
+
+      if (matches.length !== previous.length || matches.some((set, index) => set !== previous[index])) {
+        view.dispatch({
+          effects: matchesChanged.of(matches),
+        });
+      }
+    });
+  },
+});
+
 export function shouldUpdateSyntax(update: ViewUpdate) {
   return update.docChanged
     || update.selectionSet
     || update.viewportChanged
     || update.geometryChanged
     || update.startState.field(editorFocused, false) !== update.state.field(editorFocused, false)
+    || update.startState.field(highlightedMatches, false) !== update.state.field(highlightedMatches, false)
     || update.transactions.some(transaction => transaction.reconfigured);
 }
 
@@ -168,7 +203,21 @@ export function activeSelectionRanges(state: EditorState) {
 }
 
 export function selectionReveals(state: EditorState, from: number, to: number) {
-  return activeSelectionRanges(state).some(range => range.from <= to && range.to >= from);
+  if (activeSelectionRanges(state).some(range => range.from <= to && range.to >= from)) {
+    return true;
+  }
+
+  let highlighted = false;
+  for (const matches of state.field(highlightedMatches, false) ?? []) {
+    matches.between(from, to, (start, end) => {
+      if (start < to && end > from) {
+        highlighted = true;
+        return false;
+      }
+    });
+  }
+
+  return highlighted;
 }
 
 export function inlineSyntaxRevealed(state: EditorState, from: number, to: number) {
